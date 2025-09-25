@@ -1,0 +1,49 @@
+services:
+  sam-annotator:
+    # Имя образа для сборки и для pull/push с Docker Hub
+    # !!! ЗАМЕНИТЕ 'yourdockerhub/sam-annotator' на ваше имя пользователя/репозиторий !!!
+    image: yourdockerhub/sam-annotator:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    # Команда для запуска приложения внутри контейнера
+    command: >
+      python main.py 
+      --input_dir=/app/data/images 
+      --output_dir=/app/data/masks 
+      --checkpoint=/app/models/sam_vit_b_01ec64.pth
+      --model-type=vit_b
+
+    # Проброс томов (volumes) с хост-машины в контейнер
+    volumes:
+      - ./data/images:/app/data/images:ro # Директория с картинками (только чтение)
+      - ./data/masks:/app/data/masks:rw   # Директория для масок (чтение/запись)
+      - ./models:/app/models:ro           # Директория с моделью (только чтение)
+      # Проброс сокета X11 для работы GUI
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+    # Переменные окружения
+    environment:
+      # Необходимо для GUI
+      - DISPLAY=${DISPLAY}
+      # Делает все GPU видимыми для контейнера
+      - NVIDIA_VISIBLE_DEVICES=all
+      # Отключает кеширование Python байт-кода
+      - PYTHONDONTWRITEBYTECODE=1
+
+    # Включаем поддержку NVIDIA GPU
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    # Позволяет контейнеру подключаться к X-серверу хоста
+    network_mode: "host"
+    
+    # Для интерактивного взаимодействия
+    stdin_open: true
+    tty: true
